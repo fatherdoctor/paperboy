@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copy the live prompt files into this repo and commit them with a reason (optional; issue #21).
+"""Copy the live prompt files into a separate private git repo and commit them with a reason (optional; issue #21).
 
 Live prompt files get edited in place on the box. Without this, the only record is a .bak file: no history and
 no reason. After every edit to a live file, run:
@@ -14,8 +14,10 @@ hourly drift check:
 
 The target repo and the file list are a local setting (prompts_sync.json at this repo's root, git-ignored); see
 prompts_sync.example.json. The target must be a separate private repo, never this public one: the kit files stay
-out of here until the kit's owner agrees (AGENTS.md). Images, logs and household report files are never copied,
-even when listed. A listed live file that is missing counts as drift. Standard library only.
+out of here until the kit's owner agrees (AGENTS.md). The script refuses this repo as the target, but it cannot see
+whether the target is private: that check is yours. Images, logs, household report files and household facts
+(fields.md) are never copied, even when listed. A listed live file that is missing counts as drift. Standard library
+only.
 """
 import argparse
 import filecmp
@@ -27,9 +29,9 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG = os.path.join(ROOT, 'prompts_sync.json')
-# Household activity, not config: these never go into a public repo, whatever the list says.
+# Household activity and household facts, not config: these stay local, whatever the list says.
 REFUSED_EXT = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.log', '.bak')
-REFUSED_NAMES = ('log.md', 'last-publish.txt', 'rotation.json')
+REFUSED_NAMES = ('log.md', 'last-publish.txt', 'rotation.json', 'fields.md')
 
 
 def load(path):
@@ -51,12 +53,13 @@ def load(path):
         sys.exit('prompts_sync: dest must be inside the target repo')
     for name in files:
         if refused(name):
-            sys.exit('prompts_sync: refused list entry %r (a plain file name, not an image, log or report)' % name)
+            sys.exit('prompts_sync: refused list entry %r (a plain file name, not an image, log, report or '
+                     'household facts)' % name)
     return live, repo, dest_abs, files
 
 
 def refused(name):
-    """True for anything that is not a plain file name, or that is an image, log or report."""
+    """True for anything that is not a plain file name, or that is an image, log, report or household facts."""
     if not isinstance(name, str):
         return True
     base = os.path.basename(name)

@@ -82,7 +82,7 @@ class Sync(unittest.TestCase):
 
     def test_refuses_images_logs_and_paths(self):
         for bad in (['current.png'], ['log.md'], ['last-publish.txt'], ['../secret.txt'], ['sub/menu.md'],
-                    ['edition-prompt.md.bak']):
+                    ['edition-prompt.md.bak'], ['fields.md'], ['Fields.MD']):
             self.write_cfg(bad)
             with self.assertRaises(SystemExit, msg=bad):
                 self.run_sync('--check')

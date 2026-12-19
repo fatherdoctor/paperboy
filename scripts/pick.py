@@ -122,19 +122,21 @@ def parse_menu(text):
     if not inspirations:
         raise MenuError('no non-seasonal inspirations')
 
+    favs = {n for n, f in formats.items() if f['favourite']}
     worlds = {}
     for item in _bullets(_section(secs, 'worlds'), 'Worlds'):
-        m = re.match(r'^([^:]{2,80}?):\s+(\S.*)$', item)
+        m = re.match(r'^([^:]{2,80}?):\s+(\S.*)$', item.replace(FAV, '').strip())
         if not m:
             raise MenuError('world line must be "Name: description": %r' % item[:60])
-        worlds[m.group(1).strip()] = '%s: %s' % (m.group(1).strip(), m.group(2).strip())
+        name = m.group(1).strip()
+        worlds[name] = '%s: %s' % (name, m.group(2).strip())
+        if FAV in item:
+            favs.add(name)
     if not worlds:
         raise MenuError('the Worlds section has no worlds')
 
-    favs = {n for n, f in formats.items() if f['favourite']}
-    favs |= {x.replace(FAV, '').strip() for x in inspirations + list(worlds) if FAV in x}
+    favs |= {x.replace(FAV, '').strip() for x in inspirations if FAV in x}
     inspirations = [x.replace(FAV, '').strip() for x in inspirations]
-    worlds = {k.replace(FAV, '').strip(): v.replace(FAV, '').strip() for k, v in worlds.items()}
     return formats, inspirations, seasonal, worlds, favs
 
 
@@ -249,8 +251,12 @@ def deal(st, key, names, rng, favourites=frozenset(), skip=()):
             break
         # every remaining card is skipped (or the deck is empty): start a new cycle; skipped cards keep their place
         full = list(names) + [x for x in names if x in favourites]
+        # Each carried card accounts for only one copy in the new cycle.
+        for card in deck:
+            if card in full:
+                full.remove(card)
         rng.shuffle(full)
-        deck = _spread(deck + [x for x in full if x not in deck], st['last'].get(key))
+        deck = _spread(deck + full, st['last'].get(key))
         st['dealt'][key] = []
     st['decks'][key] = deck
     return None

@@ -11,7 +11,7 @@ check_frame.py (from jonalli0124/home#83) before an atomic swap into ~/ticker/ei
 Exit 0 = published or unchanged; 1 = a check or a transfer failed (the last good copy stays).
 """
 import hashlib, io, os, subprocess, sys, tempfile, urllib.request
-from email.utils import formatdate
+from email.utils import formatdate, parsedate_to_datetime
 from PIL import Image
 
 SRC = "http://<ha-host>/local/eink/current.png"
@@ -21,6 +21,7 @@ DEST = os.path.join(DEST_DIR, "current.png")
 STATE = os.path.expanduser("~/.local/state/eink-pull.sha256")
 PUSH = ["rsync", "-t", "--chmod=F644", "-e", "ssh -i %s -o BatchMode=yes -o ConnectTimeout=5" % os.path.expanduser("~/.ssh/public_deploy")]
 INKS = [(0, 0, 0), (255, 255, 255), (255, 255, 0), (255, 0, 0), (0, 0, 255), (0, 255, 0)]
+LAST_MODIFIED = "user.paperboy.last_modified"
 MAX = 3 * 1024 * 1024
 
 
@@ -31,11 +32,18 @@ def fail(msg):
 
 def main():
     req = urllib.request.Request(SRC, headers={"User-Agent": "workbench-eink-pull/1.0"})
-    if os.path.exists(DEST):
-        req.add_header("If-Modified-Since", formatdate(os.path.getmtime(DEST) - 1, usegmt=True))
+    # Keep the server validator on the image so an atomic swap replaces both.
+    # A missing attribute (including older installations) requires a full fetch.
+    try:
+        modified = os.getxattr(DEST, LAST_MODIFIED)
+    except (AttributeError, OSError):
+        pass
+    else:
+        req.add_header("If-Modified-Since", modified.decode("ascii"))
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             data = r.read(MAX + 1)
+            last_modified = r.headers.get("Last-Modified")
     except urllib.error.HTTPError as e:
         if e.code == 304:
             return push_if_needed()  # unchanged: not logged, so pull.log stays small
@@ -66,6 +74,12 @@ def main():
     if chk.returncode != 0:
         os.unlink(tmp); fail("check_frame: " + (chk.stderr.strip() or "failed"))
     os.chmod(tmp, 0o644)
+    if last_modified:
+        try:
+            timestamp = parsedate_to_datetime(last_modified).timestamp()
+            os.setxattr(tmp, LAST_MODIFIED, formatdate(timestamp, usegmt=True).encode("ascii"))
+        except (AttributeError, OSError, ValueError, OverflowError):
+            pass  # Invalid date or no extended attributes: fetch unconditionally next time.
     os.replace(tmp, DEST)
     print("eink-pull: published %d bytes, sha256 %s" % (len(png), hashlib.sha256(png).hexdigest()[:12]))
     return push_if_needed()

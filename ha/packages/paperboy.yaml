@@ -36,14 +36,11 @@ automation:
     mode: queued
     max: 4
     trigger:
+      # Direct writes emit created before closed, while atomic saves arrive as moved.
       - trigger: event
         event_type: folder_watcher
         event_data:
           event_type: closed
-      - trigger: event
-        event_type: folder_watcher
-        event_data:
-          event_type: created
       - trigger: event
         event_type: folder_watcher
         event_data:

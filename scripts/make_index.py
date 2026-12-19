@@ -12,8 +12,9 @@ DIR = '/share/chatgpt/paperboy'
 OUT = '/config/www/eink/index.json'
 
 def clean(s):
-    s = re.sub(r'[^\x20-\x7e -ɏ‘-”–—…]', '', s).strip()
-    return s[:120]
+    s = s.replace('\xa0', ' ')
+    s = re.sub(r'[^\x20-\x7e -ɏ‘-”–—…]', '', s)
+    return ''.join(c for c in s if c.isprintable()).strip()[:120]
 
 def main():
     try:
@@ -35,7 +36,7 @@ def main():
         parts = [p.strip() for p in line.split('|')]
         if len(parts) >= 4 and parts[0].startswith(day) and parts[1] == ed:
             fmt, insp = clean(parts[2]), clean(parts[3]); break
-    if not fmt:
+    if not fmt or not insp:
         print('index: no log line for %s %s yet' % (day, ed)); return 0
     hour = int(ed[1:]) if ed.startswith('h') else (6 if ed == 'am' else 18)
     t = datetime(*map(int, day.split('-')), hour, 0, tzinfo=ZoneInfo('America/Chicago')).isoformat()

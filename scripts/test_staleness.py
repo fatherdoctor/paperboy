@@ -46,6 +46,18 @@ class LagCheck(unittest.TestCase):
         f = Files(self, edition_age_min=3, local_time='2026-11-28T12:00:00-06:00')
         out = f.check(lambda base: {'time': '2026-11-28T10:00:00-06:00'})
         self.assertTrue(out.startswith('OK'), out)
+        self.assertIn('lags by 120 min', out)
+        self.assertNotIn('matches', out)
+
+    def test_fresh_edition_cannot_hide_multiple_missed_editions(self):
+        f = Files(self, edition_age_min=3, local_time='2026-11-28T12:00:00-06:00')
+        for lag_min, public_time in [(121, '2026-11-28T09:59:00-06:00'),
+                                     (240, '2026-11-28T08:00:00-06:00'),
+                                     (4320, '2026-11-25T12:00:00-06:00')]:
+            with self.subTest(lag_min=lag_min):
+                out = f.check(lambda base: {'time': public_time})
+                self.assertTrue(out.startswith('STALE'), out)
+                self.assertIn('public page shows', out)
 
     def test_matching_public_is_ok(self):
         f = Files(self, edition_age_min=30, local_time='2026-11-28T12:00:00-06:00')

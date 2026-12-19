@@ -81,6 +81,13 @@ class Base(unittest.TestCase):
 
 
 class Menu(Base):
+    def test_world_favourite_on_name_or_description(self):
+        menu = MENU.replace('World Two:', 'World Two [favourite]:').replace(
+            'third world.', 'third world. [favourite]')
+        *_, worlds, favs = pick.parse_menu(menu)
+        self.assertEqual(favs, {'World Two', 'World Three'})
+        self.assertEqual(worlds, pick.parse_menu(MENU)[3])
+
     def test_parse(self):
         f, i, s, w, fav = pick.parse_menu(MENU)
         self.assertEqual(list(f), ['Paper A', 'Paper B', 'Paper C'])          # inset ads excluded
@@ -141,6 +148,15 @@ class Menu(Base):
 
 
 class Decks(Base):
+    def test_skipped_favourite_refills_to_two_copies(self):
+        for remaining in (1, 2):
+            with self.subTest(remaining=remaining):
+                st = pick.fresh_state()
+                st['decks']['worlds'] = ['A'] * remaining
+                st['dealt']['worlds'] = ['B'] + ['A'] * (2 - remaining)
+                self.assertEqual(pick.deal(st, 'worlds', ['A', 'B'], self.rng, {'A'}, skip={'A'}), 'B')
+                self.assertEqual(st['decks']['worlds'], ['A', 'A'])
+
     def test_no_repeats_until_deck_empty(self):
         insp = [r['inspiration'] for d in ('2026-11-20', '2026-11-21') for r in self.day(d) if r['kind'] == 'inspiration']
         self.assertEqual(sorted(insp[:5]), ['Alpha', 'Beta', 'Delta', 'Epsilon', 'Gamma'])

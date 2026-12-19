@@ -2,8 +2,8 @@
 # Prints one line, "OK: ..." or "STALE: ...", and always exits 0 (a nonzero exit makes Home Assistant log an error;
 # the automation branches on the text instead). STALE when:
 #  - the newest published edition (/config/www/eink/current.png) is older than 150 minutes, or
-#  - the public index.json names an older edition than the local one, and the local edition has been out for more
-#    than 15 minutes (so the workbench pull has had time to copy it).
+#  - the public index.json lags behind the local edition. Allow 15 minutes for the workbench pull
+#    only when the public page is at most one edition behind.
 # The public base URL is read from public_url.txt next to this file (never committed). It must be https, and the
 # whole check has a 30 s wall-clock deadline and reads at most 4096 bytes, so a slow server can't hold it past
 # Home Assistant's 60 s shell_command limit.
@@ -22,6 +22,7 @@ LOCAL_IDX = '/config/www/eink/index.json'
 URL_FILE = os.path.join(HERE, 'public_url.txt')
 MAX_EDITION_AGE_MIN = 150
 PUBLISH_GRACE_MIN = 15
+EDITION_INTERVAL_MIN = 120
 DEADLINE_S = 30
 MAX_BYTES = 4096
 # Our own error texts; anything else from the remote side is reported by exception type only, because Home Assistant
@@ -83,6 +84,7 @@ def check(now=None, local_png=LOCAL_PNG, local_idx=LOCAL_IDX, url_file=URL_FILE,
     except (OSError, ValueError):
         local = None
         problems.append('local index.json missing or unreadable')
+    public_status = 'matches'
     base, err = read_base_url(url_file)
     if err:
         problems.append(err)
@@ -90,7 +92,9 @@ def check(now=None, local_png=LOCAL_PNG, local_idx=LOCAL_IDX, url_file=URL_FILE,
         try:
             public = fetch(base)
             lag_min = (datetime.fromisoformat(local['time']) - datetime.fromisoformat(public['time'])).total_seconds() / 60
-            if lag_min > 0 and edition_age > PUBLISH_GRACE_MIN:
+            if 0 < lag_min <= EDITION_INTERVAL_MIN and edition_age <= PUBLISH_GRACE_MIN:
+                public_status = 'lags by %g min' % lag_min
+            elif lag_min > 0:
                 problems.append('public page shows %s but Home Assistant has %s (workbench eink-pull not copying)'
                                 % (public['time'], local['time']))
         except Exception as e:  # any network or format problem counts as stale, said plainly
@@ -98,7 +102,7 @@ def check(now=None, local_png=LOCAL_PNG, local_idx=LOCAL_IDX, url_file=URL_FILE,
             problems.append('public index.json could not be checked (%s)' % reason)
     if problems:
         return 'STALE: ' + '; '.join(problems)
-    return 'OK: newest edition %d min old; public page matches' % edition_age
+    return 'OK: newest edition %d min old; public page %s' % (edition_age, public_status)
 
 
 def _on_alarm(signum, frame):

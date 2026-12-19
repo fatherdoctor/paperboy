@@ -813,6 +813,17 @@ def _search(rx, text):
     return any(rx.search(text, i, i + LONG_LINE + OVERLAP) for i in range(0, len(text), LONG_LINE))
 
 
+def _names_path(names, repo):
+    names_abs = os.path.abspath(names)
+    repo_abs = os.path.abspath(repo)
+    try:
+        path = os.path.relpath(names_abs, repo_abs)
+    except ValueError:
+        # Windows drives can differ, so no tracked path can match this file.
+        path = names_abs
+    return path.replace(os.sep, "/")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--repo", default=".")
@@ -847,7 +858,7 @@ def main(argv=None):
             ranges, findings, tags = pushed_ranges(a.repo, a.remote, sys.stdin.read().splitlines())
         else:
             ranges = [resolve_range(a.repo, a.rng, a.remote)]
-        names_path = os.path.relpath(os.path.abspath(a.names), os.path.abspath(a.repo)).replace(os.sep, "/")
+        names_path = _names_path(a.names, a.repo)
         notes = []
         for rng in ranges:
             findings += scan(changes(a.repo, rng), names or (), names_path, reader(a.repo, rng), notes,

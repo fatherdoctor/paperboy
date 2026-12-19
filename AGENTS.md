@@ -43,5 +43,5 @@ README.md. This repo is public.
 
 ## Do not touch
 
-- `guard/push_guard.py`, `guard/selftest.py`: upstream files. Update them from the kit, don't edit them here.
+- `guard/push_guard.py`, `guard/selftest.py` use the Paperboy copy as the source after starter kit retirement. Keep both copies in step.
 - `guard/names.txt`: the private household names list. It is git-ignored and never committed.

@@ -91,8 +91,10 @@ dithering and archiving are unchanged.
 ### Full-tone web copy, without dithering (issue #13)
 
 The panel needs the dithered six-ink image; a web page does not. So the publish script saves a second copy just
-before the dither step: the fitted 1200 x 1600 RGB image, as it is, to `web.png` in the publish folder (PNG with
-`optimize=True`; written to `.web.png.tmp`, then renamed). `web.png` is the copy for the web page;
+before the dither step: the fitted 1200 x 1600 RGB image, as it is, to `web.png` in the publish folder (saved with
+`format='PNG'` and `optimize=True`; written to `.web.png.tmp`, then renamed). The save must pass `format='PNG'`:
+Pillow picks the format from the file extension, and `.tmp` names none, so without it the save fails, the
+`try/except` below hides the failure, and `web.png` never appears. `web.png` is the copy for the web page;
 the panel still gets the dithered `current.png`, made from the same fitted image right after. The whole save sits in
 `try/except`, so a failure in the web copy skips that copy and never stops the panel publish. Naming, dithering and
 archiving are unchanged.

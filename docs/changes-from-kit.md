@@ -120,7 +120,9 @@ for the file itself: before it opens the incoming PNG, it reads the file size ev
 reads match and the size is above zero. Home Assistant stops a `shell_command` after 60 seconds, so the wait ends
 40 seconds after the script starts. That leaves time for the fit, dither and archive, and lets the error text reach
 the automation's warning step. A file still growing then is an error: the script exits non-zero and leaves the
-file where it is, so the `closed` event of the same write starts a run that publishes it. These are the added
+file where it is, so the `closed` event of the same write starts a run that publishes it. That second run needs the
+automation in `mode: queued` (for example with `max: 4`): in Home Assistant's default `mode: single`, a `closed` that
+arrives while the first run is still active is skipped, and the file is not published. These are the added
 lines (`time` joins the imports). `START` and `STABLE_WAIT` go at the top of the script; the loop goes after the
 check that the incoming file exists and before it is opened, inside `main()`, where `src_path` is its path:
 
